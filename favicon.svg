@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f6bff"/>
+      <stop offset="1" stop-color="#1e3fae"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <!-- document -->
+  <path d="M38 22 h34 l16 16 v62 a8 8 0 0 1 -8 8 H38 a8 8 0 0 1 -8 -8 V30 a8 8 0 0 1 8 -8 z" fill="#ffffff"/>
+  <path d="M72 22 l16 16 H72 z" fill="#c9d6f5"/>
+  <!-- text lines on the document -->
+  <rect x="41" y="50" width="34" height="8" rx="4" fill="#b9c6e8"/>
+  <rect x="41" y="65" width="34" height="8" rx="4" fill="#b9c6e8"/>
+  <rect x="41" y="80" width="23" height="8" rx="4" fill="#b9c6e8"/>
+  <!-- audit check badge -->
+  <circle cx="89" cy="93" r="25" fill="#f59e0b" stroke="#ffffff" stroke-width="5"/>
+  <path d="M77 93 l9 9 l17 -18" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
