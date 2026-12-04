@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Yomogi&display=swap" rel="stylesheet">
 <title>入力監査ログ デモ | 模擬サーベイ入力画面で一連の流れを試せます</title>
 <meta name="description" content="ブラウザ拡張「入力監査ログ」の公式デモページ。架空の精度管理サーベイ入力画面で、許可リスト登録→元データ取り込み→入力→送信前ゲート→ログ確認までを実際に試せます。">
 <script>document.documentElement.classList.add('js');</script>
@@ -60,7 +63,7 @@
   header.hero { padding: 64px 18px 10px; }
   header.hero .inner { max-width: 880px; margin: 0 auto; }
   .eyebrow { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; letter-spacing: .32em; color: var(--accent); text-transform: uppercase; margin: 0 0 14px; }
-  header.hero h1 { margin: 0 0 12px; font-size: clamp(1.9rem, 5.2vw, 2.9rem); font-weight: 800; letter-spacing: .01em; line-height: 1.25; }
+  header.hero h1 { font-family: "Caveat", "Yomogi", sans-serif; margin: 0 0 12px; font-size: clamp(2.4rem, 6.4vw, 3.6rem); font-weight: 600; line-height: 1.2; }
   header.hero h1 .grad { background: linear-gradient(100deg, var(--brand) 10%, var(--accent) 55%, var(--accent-2) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   header.hero p.lead { margin: 0; color: var(--ink-2); font-size: 1.02rem; max-width: 34em; }
   .badge { display: inline-block; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -82,7 +85,7 @@
     box-shadow: var(--shadow); padding: 26px 28px; margin-top: 26px;
   }
   .step-label { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .74rem; letter-spacing: .28em; color: var(--accent); text-transform: uppercase; margin: 0 0 6px; }
-  section.card h2 { margin: 0 0 8px; font-size: 1.28rem; font-weight: 800; letter-spacing: .01em; }
+  section.card h2 { font-family: "Caveat", "Yomogi", sans-serif; margin: 0 0 8px; font-size: 1.85rem; font-weight: 600; }
   section.card p.do { margin: 4px 0 12px; font-size: 1rem; color: var(--ink-2); }
   section.card p.do strong { color: var(--ink); }
 
@@ -143,6 +146,8 @@
   details p, details li { font-size: .93rem; color: var(--ink-2); }
   section.card details { margin-top: 14px; box-shadow: none; background: rgba(255,255,255,.5); }
 
+  .langline { margin: 0 0 12px; text-align: right; }
+  .langline a { display: inline-block; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 4px 14px rgba(21,42,66,.08); color: var(--brand); border-radius: 999px; padding: 3px 14px; font-size: .8rem; font-weight: 700; text-decoration: none; }
   footer { color: var(--ink-3); font-size: .82rem; margin-top: 34px; }
   footer a { color: var(--brand); }
   code { background: rgba(23,69,107,.08); padding: 1px 6px; border-radius: 6px; font-size: .88em; font-family: ui-monospace, Menlo, monospace; }
@@ -161,6 +166,7 @@
 
 <header class="hero">
   <div class="inner">
+    <p class="langline"><a href="en.html">English</a></p>
     <span class="badge">公式デモページ</span>
     <p class="eyebrow">Input Audit — Live Demo</p>
     <h1>入力監査ログを、<span class="grad">触って試す。</span></h1>
