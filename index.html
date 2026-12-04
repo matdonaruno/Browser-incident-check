@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>入力監査ログ デモ | 模擬サーベイ入力画面で一連の流れを試せます</title>
+<meta name="description" content="ブラウザ拡張「入力監査ログ」の公式デモページ。架空の精度管理サーベイ入力画面で、許可リスト登録→元データ取り込み→入力→送信前ゲート→ログ確認までを実際に試せます。">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; margin: 0; background: #f4f6f8; color: #1d2733; line-height: 1.7; }
+  .page { max-width: 880px; margin: 0 auto; padding: 0 18px 60px; }
+  header.hero { background: #17456b; color: #fff; padding: 30px 18px 26px; }
+  header.hero .inner { max-width: 880px; margin: 0 auto; }
+  header.hero h1 { margin: 0 0 6px; font-size: 1.55rem; letter-spacing: .03em; }
+  header.hero p { margin: 0; color: #cfe1f0; font-size: .95rem; }
+  .badge { display: inline-block; background: #fff3cd; color: #6b5410; border: 1px solid #e3c96a; border-radius: 4px; padding: 2px 10px; font-size: .82rem; font-weight: bold; margin-bottom: 12px; }
+  section.card { background: #fff; border: 1px solid #d3dde5; border-radius: 8px; padding: 20px 22px; margin-top: 22px; }
+  section.card h2 { margin: 0 0 12px; font-size: 1.12rem; border-left: 5px solid #17456b; padding-left: 10px; }
+  section.card h3 { font-size: 1rem; margin: 18px 0 8px; }
+  ol.steps li { margin-bottom: 10px; }
+  .stores { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 2px; }
+  .stores a { display: inline-block; border: 1px solid #17456b; color: #17456b; border-radius: 5px; padding: 6px 14px; text-decoration: none; font-size: .9rem; background: #fff; }
+  .stores a:hover { background: #eaf1f7; }
+  textarea.tsv { width: 100%; height: 190px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; padding: 10px; border: 1px solid #b9c7d3; border-radius: 4px; background: #fbfcfd; }
+  button { font-size: .92rem; padding: 8px 18px; border-radius: 4px; border: 1px solid #17456b; background: #fff; color: #17456b; cursor: pointer; }
+  button.primary { background: #17456b; color: #fff; }
+  button.warn { border-color: #b26a00; color: #b26a00; }
+  button:hover { opacity: .88; }
+  .copied { color: #2e7d32; font-weight: bold; margin-left: 10px; font-size: .9rem; }
+  table.grid { border-collapse: collapse; width: 100%; background: #fff; margin-top: 8px; }
+  table.grid th, table.grid td { border: 1px solid #b9c7d3; padding: 6px 8px; font-size: .92rem; }
+  table.grid thead th { background: #cfdde9; }
+  table.grid th.item { text-align: left; background: #f4f8fb; white-space: nowrap; }
+  table.grid td.unit { color: #555; white-space: nowrap; }
+  table.grid td.val { text-align: right; font-variant-numeric: tabular-nums; }
+  table.grid input[type=text] { width: 110px; font-size: 1rem; padding: 5px 7px; text-align: right; }
+  .syshead { background: #2c3e50; color: #fff; padding: 9px 14px; border-radius: 5px 5px 0 0; font-size: .9rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .sysbody { border: 1px solid #b9c7d3; border-top: none; padding: 14px; border-radius: 0 0 5px 5px; }
+  .btns { margin: 16px 0 4px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  #send-result { display: none; background: #e8f5e9; border: 1px solid #81c784; border-radius: 5px; padding: 12px 16px; margin-top: 16px; }
+  .muted { color: #667; font-size: .88rem; }
+  details { margin-top: 14px; border: 1px solid #d3dde5; border-radius: 6px; padding: 10px 16px; background: #fbfcfd; }
+  details summary { cursor: pointer; font-weight: bold; }
+  footer { color: #667; font-size: .82rem; margin-top: 30px; }
+  footer a { color: #17456b; }
+  code { background: #eef1f4; padding: 1px 5px; border-radius: 3px; font-size: .88em; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="inner">
+    <span class="badge">公式デモページ</span>
+    <h1>入力監査ログ（Input Audit）を、実際に触って試せます</h1>
+    <p>このページは、ブラウザ拡張「入力監査ログ」の一連の流れを体験するための<strong>模擬サーベイ入力画面</strong>です。施設名・数値はすべて架空で、患者情報は含まれません。</p>
+  </div>
+</header>
+<div class="page">
+
+  <section class="card">
+    <h2>試す手順（5分ほど）</h2>
+    <ol class="steps">
+      <li><strong>拡張を入れる</strong>（まだの場合）。Chrome / Edge / Firefox 対応、無料です。
+        <div class="stores">
+          <a href="https://chromewebstore.google.com/detail/omiidcpfhklbffdjebplneajhobpijfh" target="_blank" rel="noopener">Chrome Web Store</a>
+          <a href="https://microsoftedge.microsoft.com/addons/detail/bbagmkbpnhnahbcjbfgjpekcokjhknjb" target="_blank" rel="noopener">Edge Add-ons</a>
+          <a href="https://addons.mozilla.org/en-US/firefox/addon/input-audit/" target="_blank" rel="noopener">Firefox Add-ons</a>
+        </div>
+      </li>
+      <li><strong>このサイトを「値を記録するサイト」に登録する。</strong>このページを開いた状態で拡張のアイコンを押し、ポップアップからこのサイト（<code>matdonaruno.github.io</code>）を許可リストに追加してください。値の記録・照合・送信前ゲートは、登録したサイトでのみ働きます。</li>
+      <li><strong>元データを取り込む。</strong>下の「元データ」をコピーして、拡張のサイドパネルに貼り付け、対応づけを保存してください。</li>
+      <li><strong>ワークシートの値どおりに入力する。</strong>下の「測定ワークシート」に書かれた値を、模擬画面の欄へ手で入力してください（あえてコピー＆ペーストではなく手入力がおすすめです）。</li>
+      <li><strong>「送信する」を押す。</strong>すぐに送信されず、入力監査ログのゲートが開いて、照合結果と警告が一覧で出ます。内容を確認してから送信してください。</li>
+      <li><strong>ログを見る。</strong>拡張のポップアップを開くと、このページでの入力・確認・送信の記録が残っています。記録はあなたのブラウザの中だけにあり、外部へは送信されません。</li>
+    </ol>
+    <p class="muted">おまけ：入力の途中で「入力を消す（セッション切れの再現）」を押してページを再読み込みすると、前回の入力を復元する案内（復元アシスト）も試せます。</p>
+  </section>
+
+  <section class="card">
+    <h2>元データ（手順3で使います）</h2>
+    <p>分析装置が出力した「正解側」のデータという想定です。全文をコピーして、拡張のサイドパネルに貼り付けてください。</p>
+    <textarea class="tsv" id="source-tsv" readonly>グルコース 試料1	98
+グルコース 試料2	187
+AST 試料1	32
+AST 試料2	45
+ALT 試料1	28
+ALT 試料2	51
+LD 試料1	210
+LD 試料2	268
+γ-GT 試料1	41
+γ-GT 試料2	73
+クレアチニン 試料1	0.82
+クレアチニン 試料2	1.34
+総ビリルビン 試料1	0.7
+総ビリルビン 試料2	1.1
+ナトリウム 試料1	141
+ナトリウム 試料2	138
+カリウム 試料1	4.2
+カリウム 試料2	3.8
+CRP 試料1	0.24
+CRP 試料2	1.06
+白血球数 試料1	5.6
+白血球数 試料2	7.9
+赤血球数 試料1	462
+赤血球数 試料2	398
+ヘモグロビン 試料1	14.2
+ヘモグロビン 試料2	12.1
+ヘマトクリット 試料1	42.8
+ヘマトクリット 試料2	37.5
+血小板数 試料1	24.6
+血小板数 試料2	19.8</textarea>
+    <div class="btns">
+      <button type="button" id="btn-copy">元データをコピー</button><span class="copied" id="copy-msg"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>測定ワークシート（手順4で使います）</h2>
+    <p>技師が手書きで控えた測定メモ、という想定です。この表の値を、そのまま模擬画面へ転記してください。</p>
+    <table class="grid">
+      <thead><tr><th>項目</th><th>単位</th><th>試料1 (QC-261)</th><th>試料2 (QC-262)</th></tr></thead>
+      <tbody>
+        <tr><th class="item">グルコース</th><td class="unit">mg/dL</td><td class="val">98</td><td class="val">178</td></tr>
+        <tr><th class="item">AST</th><td class="unit">U/L</td><td class="val">3.2</td><td class="val">45</td></tr>
+        <tr><th class="item">ALT</th><td class="unit">U/L</td><td class="val">28</td><td class="val">51</td></tr>
+        <tr><th class="item">LD</th><td class="unit">U/L</td><td class="val">210</td><td class="val">268</td></tr>
+        <tr><th class="item">γ-GT</th><td class="unit">U/L</td><td class="val">41</td><td class="val">73</td></tr>
+        <tr><th class="item">クレアチニン</th><td class="unit">mg/dL</td><td class="val">1.34</td><td class="val">0.82</td></tr>
+        <tr><th class="item">総ビリルビン</th><td class="unit">mg/dL</td><td class="val">0.7</td><td class="val">1.1</td></tr>
+        <tr><th class="item">ナトリウム</th><td class="unit">mmol/L</td><td class="val">141</td><td class="val">138</td></tr>
+        <tr><th class="item">カリウム</th><td class="unit">mmol/L</td><td class="val">4.2</td><td class="val">3.8</td></tr>
+        <tr><th class="item">CRP</th><td class="unit">mg/dL</td><td class="val">０.２４</td><td class="val">1.06</td></tr>
+        <tr><th class="item">白血球数</th><td class="unit">×10³/µL</td><td class="val">5.6</td><td class="val">7.9</td></tr>
+        <tr><th class="item">赤血球数</th><td class="unit">×10⁴/µL</td><td class="val">462</td><td class="val">398</td></tr>
+        <tr><th class="item">ヘモグロビン</th><td class="unit">g/dL</td><td class="val">14.2</td><td class="val">（メモなし）</td></tr>
+        <tr><th class="item">ヘマトクリット</th><td class="unit">%</td><td class="val">42.8</td><td class="val">37.5</td></tr>
+        <tr><th class="item">血小板数</th><td class="unit">×10⁴/µL</td><td class="val">24.6</td><td class="val">19.8</td></tr>
+      </tbody>
+    </table>
+    <details>
+      <summary>答え合わせ（先にゲートを体験してから開いてください）</summary>
+      <p>このワークシートには、現場で実際に起きる型のミスを5つ仕込んであります。</p>
+      <ul>
+        <li><strong>グルコース 試料2</strong>： 187 → 178。桁の転置（入れ替わり）です</li>
+        <li><strong>AST 試料1</strong>： 32 → 3.2。小数点の位置違いです</li>
+        <li><strong>クレアチニン 試料1／試料2</strong>： 値が相互に入れ替わっています（試料の取り違え型）。照合では「入れ違い疑い」として出ます</li>
+        <li><strong>CRP 試料1</strong>： 全角数字で書かれています。ルール検査（L1）が警告します</li>
+        <li><strong>ヘモグロビン 試料2</strong>： メモ自体がありません。空欄のまま送信しようとすると未入力の警告が出ます</li>
+      </ul>
+      <p>ゲートで「戻って修正する」を選び、元データどおりに直してから送ると、全件一致で送信できます。</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>模擬サーベイ入力画面（ここに入力します）</h2>
+    <div class="syshead"><span>臨床検査精度管理調査 結果報告システム（模擬）</span><span>施設番号 13-0456 ／ ○○市立中央病院 検査科</span></div>
+    <div class="sysbody">
+      <p class="muted" style="margin-top:0">第48回調査（2026年度）／ 試料1：QC-261 ・ 試料2：QC-262 ／ 入力済み <span id="progress">0 / 30 値</span></p>
+      <form id="demo-form" action="#" method="post">
+        <table class="grid">
+          <thead><tr><th>項目</th><th>単位</th><th>試料1 (QC-261)</th><th>試料2 (QC-262)</th></tr></thead>
+          <tbody id="form-body"></tbody>
+        </table>
+        <p>備考 <input type="text" name="note" autocomplete="off" style="width:380px; text-align:left"></p>
+        <div class="btns">
+          <button type="submit" class="primary">送信する</button>
+          <button type="button" class="warn" id="btn-clear">入力を消す（セッション切れの再現）</button>
+        </div>
+      </form>
+      <div id="send-result"></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>このページはブラウザ拡張「入力監査ログ」のデモ用に作った模擬画面です。実在の調査システムではありません。入力した内容はどこにも送信されません（送信はこのページ内で完結します）。<br>
+    拡張の詳細・ソースコード： <a href="https://github.com/matdonaruno/Browser-incident-check" target="_blank" rel="noopener">github.com/matdonaruno/Browser-incident-check</a> ／ プライバシーポリシー： <a href="https://github.com/matdonaruno/Browser-incident-check/blob/feature/input-audit-extension/PRIVACY.md" target="_blank" rel="noopener">PRIVACY.md</a></p>
+  </footer>
+</div>
+<script>
+  const ITEMS = [
+    ["グルコース", "mg/dL", "b_glu"], ["AST", "U/L", "b_ast"], ["ALT", "U/L", "b_alt"],
+    ["LD", "U/L", "b_ld"], ["γ-GT", "U/L", "b_ggt"], ["クレアチニン", "mg/dL", "b_cre"],
+    ["総ビリルビン", "mg/dL", "b_tbil"], ["ナトリウム", "mmol/L", "b_na"], ["カリウム", "mmol/L", "b_k"],
+    ["CRP", "mg/dL", "b_crp"], ["白血球数", "×10³/µL", "h_wbc"], ["赤血球数", "×10⁴/µL", "h_rbc"],
+    ["ヘモグロビン", "g/dL", "h_hb"], ["ヘマトクリット", "%", "h_ht"], ["血小板数", "×10⁴/µL", "h_plt"]
+  ];
+  const tbody = document.getElementById("form-body");
+  ITEMS.forEach(([label, unit, key]) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<th class="item">' + label + '</th><td class="unit">' + unit + '</td>' +
+      '<td><input type="text" name="' + key + '_1" inputmode="decimal" autocomplete="off"></td>' +
+      '<td><input type="text" name="' + key + '_2" inputmode="decimal" autocomplete="off"></td>';
+    tbody.appendChild(tr);
+  });
+  const inputs = Array.from(tbody.querySelectorAll("input"));
+  function updateProgress() {
+    const done = inputs.filter(el => el.value !== "").length;
+    document.getElementById("progress").textContent = done + " / 30 値";
+  }
+  tbody.addEventListener("input", updateProgress);
+  document.getElementById("btn-copy").addEventListener("click", async () => {
+    const ta = document.getElementById("source-tsv");
+    const msg = document.getElementById("copy-msg");
+    try {
+      await navigator.clipboard.writeText(ta.value);
+      msg.textContent = "コピーしました";
+    } catch (e) {
+      ta.select();
+      document.execCommand("copy");
+      msg.textContent = "コピーしました";
+    }
+    setTimeout(() => { msg.textContent = ""; }, 3000);
+  });
+  document.getElementById("btn-clear").addEventListener("click", () => {
+    inputs.forEach(el => { el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    document.getElementById("send-result").style.display = "none";
+    updateProgress();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("demo-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const filled = inputs.filter(el => el.value !== "").length;
+    const box = document.getElementById("send-result");
+    box.style.display = "block";
+    box.innerHTML = "<strong>送信を受け付けました（デモ送信）。</strong> " + filled + " 件の値が送信されました。この内容は外部に送られていません。拡張のポップアップを開くと、送信までの記録（ログ）が確認できます。";
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+</script>
+</body>
+</html>
