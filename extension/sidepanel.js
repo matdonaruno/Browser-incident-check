@@ -48,8 +48,55 @@ async function loadAll() {
   $("sp-host").textContent = host ? msg("spTarget", [host]) : msg("spNoTarget");
   const v = await chrome.storage.local.get({ sourceData: {}, mappings: {} });
   const src = (v.sourceData || {})[host];
-  sourceRows = src && Array.isArray(src.rows) ? src.rows.map((r) => ({ key: r.key, value: r.value })) : [];
+  const state = AuditCollate.sourceState(src);
+  if (state.status === "expired") {
+    // 取り込みから24時間を過ぎた正解表は削除する (古い表での誤照合・平文の居座り防止)
+    const all = v.sourceData || {};
+    delete all[host];
+    await chrome.storage.local.set({ sourceData: all });
+    sourceRows = [];
+    setImportStatus(msg("spExpiredNotice"));
+  } else {
+    sourceRows = state.status === "ready" ? src.rows.map((r) => ({ key: r.key, value: r.value })) : [];
+  }
   renderRows();
+  await renderAuditStatus();
+}
+
+// いまの対象サイトが「監査できる状態」かどうかを常時表示する。
+// 正解表 (24時間以内) と対応づけが揃って初めて ready。足りないものも明示する。
+async function renderAuditStatus() {
+  const box = $("sp-audit-status");
+  if (!host) {
+    box.textContent = "";
+    box.className = "audit-status";
+    return;
+  }
+  const v = await chrome.storage.local.get({ sourceData: {}, mappings: {}, valueHosts: [] });
+  const state = AuditCollate.sourceState((v.sourceData || {})[host]);
+  const mappingCount = Object.keys((v.mappings || {})[host] || {}).length;
+  const isTarget = (v.valueHosts || []).some((d) => host === d || host.endsWith("." + d));
+  const ready = isTarget && state.status === "ready" && mappingCount > 0;
+  box.className = "audit-status " + (ready ? "ready" : "notready");
+  box.textContent = "";
+  const head = document.createElement("strong");
+  head.textContent = (ready ? "✓ " : "⚠ ") + (ready ? msg("auditReady") : msg("auditNotReady")) + " ― " + host;
+  box.appendChild(head);
+  const detail = document.createElement("span");
+  if (ready) {
+    const timeStr = new Date(state.savedAtMs).toLocaleString(chrome.i18n.getUILanguage(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const hoursLeft = Math.max(1, Math.round(state.msLeft / 3600000));
+    detail.textContent = msg("auditStatusDetail", [String(state.rowCount), String(mappingCount), timeStr, String(hoursLeft)]);
+  } else if (!isTarget) {
+    detail.textContent = msg("auditReasonNotTarget");
+  } else if (state.status === "expired") {
+    detail.textContent = msg("auditReasonExpired");
+  } else if (state.status !== "ready") {
+    detail.textContent = msg("auditReasonNoSource");
+  } else {
+    detail.textContent = msg("auditReasonNoMapping");
+  }
+  box.appendChild(detail);
 }
 
 // 解析本体は collate.js の AuditCollate.parseSource が担う ({ rows, skipped, overwritten } を返す)
@@ -124,14 +171,20 @@ async function importSourceText(text) {
   await saveSource();
   renderRows();
   renderImportFeedback(rows.length, skipped, overwritten);
+  await renderAuditStatus();
   if (host) await tryAutoMatch();
 }
 
-async function saveSource() {
+// 取り込み直しでは24時間の期限をリセットし、使用済みの印も消す。
+// 表の手直し (preserve=true) では期限を延ばさない。
+async function saveSource(preserve) {
   if (!host) return;
   const v = await chrome.storage.local.get({ sourceData: {} });
   const all = v.sourceData || {};
-  all[host] = { rows: sourceRows, savedAt: new Date().toISOString() };
+  const prev = all[host] || {};
+  all[host] = preserve && prev.savedAt
+    ? { rows: sourceRows, savedAt: prev.savedAt, ...(prev.usedAt ? { usedAt: prev.usedAt } : {}) }
+    : { rows: sourceRows, savedAt: new Date().toISOString() };
   await chrome.storage.local.set({ sourceData: all });
 }
 
@@ -161,7 +214,7 @@ function renderRows() {
     keyInput.value = r.key;
     keyInput.addEventListener("change", () => {
       r.key = keyInput.value;
-      saveSource();
+      saveSource(true);
     });
     tdKey.appendChild(keyInput);
     const tdVal = document.createElement("td");
@@ -170,7 +223,7 @@ function renderRows() {
     valInput.value = r.value;
     valInput.addEventListener("change", () => {
       r.value = valInput.value;
-      saveSource();
+      saveSource(true);
     });
     tdVal.appendChild(valInput);
     const tdDel = document.createElement("td");
@@ -178,7 +231,7 @@ function renderRows() {
     del.textContent = msg("btnDelete");
     del.addEventListener("click", () => {
       sourceRows.splice(i, 1);
-      saveSource();
+      saveSource(true);
       renderRows();
     });
     tdDel.appendChild(del);
@@ -280,6 +333,7 @@ $("sp-clear").addEventListener("click", async () => {
   setImportStatus("");
   renderSkipped([]);
   setMapStatus("");
+  await renderAuditStatus();
 });
 
 $("sp-match").addEventListener("click", async () => {
@@ -310,6 +364,7 @@ $("sp-save-mapping").addEventListener("click", async () => {
   await chrome.storage.local.set({ mappings: all });
   const time = new Date().toLocaleTimeString(chrome.i18n.getUILanguage(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   setMapStatus(msg("spMappingSaved", [String(Object.keys(m).length), time]));
+  await renderAuditStatus();
 });
 
 loadAll();

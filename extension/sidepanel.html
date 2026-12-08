@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <title data-i18n="spTitle">元データ照合 ― 入力監査ログ</title>
+  <title data-i18n="spTitle">正解表との照合 ― 入力監査ログ</title>
   <link rel="stylesheet" href="popup/popup.css">
   <style>
     body { width: auto; }
@@ -16,34 +16,44 @@
     .fname { color: var(--muted); word-break: break-all; }
     #sp-skipped-wrap summary { cursor: pointer; color: var(--muted); }
     #sp-skipped-wrap pre { white-space: pre-wrap; word-break: break-all; font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--warn); }
+    /* 狭いパネルでもボタンの文字が縦に潰れないよう、横に並びきらなければ折り返す */
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .actions button { flex: 1 1 150px; padding: 7px 10px; white-space: normal; word-break: keep-all; overflow-wrap: break-word; }
+    .actions .filepick { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+    .actions .filepick input { max-width: 100%; }
   </style>
 </head>
 <body>
   <header>
-    <strong data-i18n="spHeader">元データ照合 (L2)</strong>
+    <strong data-i18n="spHeader">正解表との照合</strong>
     <span id="sp-host"></span>
   </header>
-  <p class="note" data-i18n="spNote">対象ホストの元データ (項目→値の正解表) を取り込み、入力欄との対応づけを保存します。元データと対応づけはこの端末内にだけ保存され、サイトへは送られません。送信前ゲートで入力値と照合します。</p>
+  <p class="note" data-i18n="spNote">入力する値の正解表（ワークシートなど）を取り込むと、送信前の確認画面で入力と自動で見比べます。</p>
+  <details class="help">
+    <summary data-i18n="spHelpTitle">使い方・くわしく</summary>
+    <p class="note help-body" data-i18n="spHelpBody"></p>
+  </details>
+  <p id="sp-audit-status" class="audit-status" role="status"></p>
 
   <section class="sec">
-    <h3 data-i18n="spStep1">1. 元データを取り込む</h3>
+    <h3 data-i18n="spStep1">1. 正解表を取り込む</h3>
     <textarea id="sp-input" rows="8" data-i18n-placeholder="spInputPlaceholder" placeholder="「項目名… 値」の表を貼り付け (タブ・カンマ・空白区切り)。各行の最後の列を値、それ以外を項目キーとして読みます。&#10;例:&#10;グルコース 試料1&#9;92&#10;グルコース 試料2&#9;148"></textarea>
-    <div class="bar">
-      <button id="sp-load" data-i18n="spLoad">読み込む</button>
+    <div class="actions">
+      <button id="sp-load" data-i18n="spLoad">貼り付けた表を取り込む</button>
       <button id="sp-clipboard" data-i18n="spClipboard">クリップボードから取り込む</button>
-      <label><span data-i18n="spFileLabel">CSVファイル</span> <input type="file" id="sp-file" accept=".csv,.tsv,.txt"></label>
+      <label class="filepick"><span data-i18n="spFileLabel">ファイルから（CSV/TSV）</span> <input type="file" id="sp-file" accept=".csv,.tsv,.txt"></label>
     </div>
     <p id="sp-status" class="note" role="status"></p>
     <div id="sp-skipped-wrap"></div>
     <div id="sp-rows-wrap"></div>
-    <p><button id="sp-clear" class="danger" data-i18n="spClearSource">このホストの元データを消す</button></p>
+    <p><button id="sp-clear" class="danger" data-i18n="spClearSource">取り込んだ正解表を消す</button></p>
   </section>
 
   <section class="sec">
-    <h3 data-i18n="spStep2">2. 入力欄との対応づけ</h3>
-    <div class="bar">
-      <button id="sp-match" data-i18n="spMatch">このタブの入力欄と対応づける</button>
-      <button id="sp-save-mapping" data-i18n="spSaveMapping">対応づけを保存</button>
+    <h3 data-i18n="spStep2">2. 入力欄と対応づける</h3>
+    <div class="actions">
+      <button id="sp-match" data-i18n="spMatch">入力欄と自動で対応づける</button>
+      <button id="sp-save-mapping" data-i18n="spSaveMapping">対応づけを保存する</button>
     </div>
     <p id="sp-map-status" class="note"></p>
     <div id="sp-map-wrap"></div>

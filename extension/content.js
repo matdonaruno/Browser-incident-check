@@ -366,14 +366,24 @@
     });
   }
 
-  // L2: 保存済みの元データがあれば、スナップショットと照合する (許可サイトのみ)
+  // 正解表との照合。結果だけでなく「照合できたかどうか」も必ず返す。
+  // 照合できないまま静かに素通りさせないため、理由 (未取り込み / 期限切れ / 対応づけ不可) を
+  // 確認画面に明示する。期限切れ (取り込みから24時間) の正解表はここで削除する。
   async function loadCollation(rows) {
-    if (!recordValues() || typeof AuditCollate === "undefined") return null;
+    const none = { result: null, state: { status: "none", rowCount: 0 } };
+    if (!recordValues() || typeof AuditCollate === "undefined") return none;
     try {
       const host = location.hostname;
       const v = await storageGet({ sourceData: {}, mappings: {} });
       const src = (v.sourceData || {})[host];
-      if (!src || !Array.isArray(src.rows) || !src.rows.length) return null;
+      const state = AuditCollate.sourceState(src);
+      if (state.status === "expired") {
+        const all = v.sourceData || {};
+        delete all[host];
+        try { chrome.storage.local.set({ sourceData: all }); } catch (_) {}
+        return { result: null, state };
+      }
+      if (state.status !== "ready") return { result: null, state };
       const sourceMap = {};
       for (const r of src.rows) sourceMap[r.key] = r.value;
       const fields = rows.map((r) => r.field);
@@ -385,10 +395,23 @@
         const auto = AuditCollate.collate(rows, sourceMap, AuditCollate.autoMatch(fields, src.rows));
         if (!result || auto.summary.covered > result.summary.covered) result = auto;
       }
-      return result;
+      return { result, state };
     } catch (_) {
-      return null;
+      return none;
     }
+  }
+
+  // 照合に使った正解表へ「使用済み」の印を付ける (同じ表の使い回しを次回警告するため)
+  async function markSourceUsed() {
+    try {
+      const host = location.hostname;
+      const v = await storageGet({ sourceData: {} });
+      const all = v.sourceData || {};
+      if (all[host]) {
+        all[host] = { ...all[host], usedAt: new Date().toISOString() };
+        chrome.storage.local.set({ sourceData: all });
+      }
+    } catch (_) {}
   }
 
   // 不一致の表示: 最初に違う位置から後ろを太字+色でハイライトする (DOM ノードで組み立てる)
@@ -407,8 +430,10 @@
     return span;
   }
 
-  function showGate({ rows, trigger, resume, collation }) {
+  function showGate({ rows, trigger, resume, collation: collationInfo }) {
     gateOpen = true;
+    const collation = collationInfo && collationInfo.result ? collationInfo.result : null;
+    const collState = (collationInfo && collationInfo.state) || { status: "none", rowCount: 0 };
     const warnings = AuditRules.evaluate(rows, recentPastes);
     gateLog("shown", trigger, rows, warnings, collation);
     const doc = document;
@@ -435,7 +460,7 @@
       const wbox = doc.createElement("div");
       wbox.style.cssText = "background:#fff7e0;border:1px solid #d9a514;border-radius:6px;padding:10px 14px;margin:0 0 12px;";
       const wh = doc.createElement("p");
-      wh.textContent = msg("gateWarningsHeader", [String(warnings.length)], `⚠ 警告 ${warnings.length} 件（L1 ルール検査）`);
+      wh.textContent = msg("gateWarningsHeader", [String(warnings.length)], `⚠ 警告 ${warnings.length} 件（入力ルールの検査）`);
       wh.style.cssText = "margin:0 0 6px;font-weight:bold;color:#7a5b00;";
       wbox.appendChild(wh);
       const ul = doc.createElement("ul");
@@ -448,16 +473,37 @@
       wbox.appendChild(ul);
       warnBox = wbox;
     }
-    // L2 照合セクション
+    // 正解表との照合セクション。実施できたかどうかを必ず表示する (素通り防止)
     const collIssues = collation ? collation.results.filter((r) => r.status === "mismatch" || r.status === "transposition" || r.status === "swap") : [];
+    const collDone = !!(collation && collation.summary && collation.summary.covered > 0);
     let collBox = null;
-    if (collation && collation.summary) {
+    if (!collDone) {
+      const cbox = doc.createElement("div");
+      cbox.id = "ia-collation";
+      cbox.style.cssText = "background:#fff7e0;border:1px solid #d9a514;border-radius:6px;padding:10px 14px;margin:0 0 12px;";
+      const ch = doc.createElement("p");
+      ch.textContent = "⚠ " + msg("collationNotDone", undefined, "正解表との照合：未実施");
+      ch.style.cssText = "margin:0 0 6px;font-weight:bold;color:#7a5b00;";
+      const reasonKey =
+        collState.status === "expired" ? "collationReasonExpired" : collState.status === "ready" ? "collationReasonNoMatch" : "collationReasonNone";
+      const reasonFallback =
+        collState.status === "expired"
+          ? "取り込んだ正解表は24時間を過ぎたため自動で削除されました。このままでは照合なしで送信することになります。"
+          : collState.status === "ready"
+            ? "正解表はありますが、この画面の入力欄と対応づけできていません。このままでは照合なしで送信することになります。"
+            : "正解表が取り込まれていません。このままでは照合なしで送信することになります。";
+      const cs = doc.createElement("p");
+      cs.textContent = msg(reasonKey, undefined, reasonFallback);
+      cs.style.cssText = "margin:0;";
+      cbox.append(ch, cs);
+      collBox = cbox;
+    } else {
       const s = collation.summary;
       const cbox = doc.createElement("div");
       cbox.id = "ia-collation";
       cbox.style.cssText = "background:#eef6fd;border:1px solid #5b8db8;border-radius:6px;padding:10px 14px;margin:0 0 12px;";
       const ch = doc.createElement("p");
-      ch.textContent = msg("collationTitle", undefined, "元データ照合（L2）");
+      ch.textContent = msg("collationTitle", undefined, "正解表との照合");
       ch.style.cssText = "margin:0 0 6px;font-weight:bold;color:#14507e;";
       const cs = doc.createElement("p");
       cs.textContent = msg(
@@ -467,6 +513,24 @@
       );
       cs.style.cssText = "margin:0 0 6px;";
       cbox.append(ch, cs);
+      if (collState.savedAtMs) {
+        const info = doc.createElement("p");
+        const timeStr = new Date(collState.savedAtMs).toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        const hoursLeft = Math.max(1, Math.round(collState.msLeft / 3600000));
+        info.textContent = msg(
+          "collationImportedInfo",
+          [String(collState.rowCount), timeStr, String(hoursLeft)],
+          `正解表 ${collState.rowCount} 件・取り込み ${timeStr}（あと約 ${hoursLeft} 時間で自動削除）`
+        );
+        info.style.cssText = "margin:0 0 6px;color:#45525e;font-size:12px;";
+        cbox.appendChild(info);
+      }
+      if (collState.usedAtMs) {
+        const reused = doc.createElement("p");
+        reused.textContent = msg("collationReused", undefined, "⚠ この正解表は前回の送信確認でも使われています。今回の入力用の表か確認してください。");
+        reused.style.cssText = "margin:0 0 6px;font-weight:bold;color:#7a5b00;";
+        cbox.appendChild(reused);
+      }
       if (collIssues.length) {
         const ul = doc.createElement("ul");
         ul.style.cssText = "margin:0;padding-left:20px;";
@@ -480,16 +544,17 @@
                 : msg("statusMismatch", undefined, "不一致");
           li.append(doc.createTextNode(msg("collationIssuePrefix", [r.label, statusWord], `${r.label} ― ${statusWord}：入力 `)));
           li.appendChild(diffSpan(doc, r.enteredText || "", r.firstDiffIndex));
-          li.append(doc.createTextNode(msg("collationSourcePart", [r.sourceText || ""], ` ／ 元データ ${r.sourceText || ""}`)));
-          if (r.status === "swap" && r.swapKey) li.append(doc.createTextNode(msg("collationSwapNote", [r.swapKey], `（「${r.swapKey}」の元データ値と一致）`)));
+          li.append(doc.createTextNode(msg("collationSourcePart", [r.sourceText || ""], ` ／ 正解表 ${r.sourceText || ""}`)));
+          if (r.status === "swap" && r.swapKey) li.append(doc.createTextNode(msg("collationSwapNote", [r.swapKey], `（「${r.swapKey}」の正解表の値と一致）`)));
           ul.appendChild(li);
         }
         cbox.appendChild(ul);
       }
       collBox = cbox;
     }
-    // 警告 or 照合の不一致類があれば、全件確認チェックを済ませるまで送信させない
-    const needAck = warnings.length > 0 || collIssues.length > 0;
+    // 警告・照合の不一致・照合未実施・正解表の使い回しのいずれかがあれば、
+    // 確認チェックを済ませるまで送信させない (照合したつもりの素通り防止)
+    const needAck = warnings.length > 0 || collIssues.length > 0 || !collDone || !!collState.usedAtMs;
     let ack = null;
     let ackBox = null;
     if (needAck) {
@@ -499,7 +564,11 @@
       ack = doc.createElement("input");
       ack.type = "checkbox";
       ack.id = "ia-gate-ack";
-      ackLabel.append(ack, doc.createTextNode(" " + msg("ackLabel", undefined, "警告・照合結果をすべて確認しました")));
+      const ackText =
+        !collDone && warnings.length === 0 && collIssues.length === 0
+          ? msg("ackLabelNotDone", undefined, "照合なしで送信することを確認しました")
+          : msg("ackLabel", undefined, "警告・照合結果をすべて確認しました");
+      ackLabel.append(ack, doc.createTextNode(" " + ackText));
       ackBox.appendChild(ackLabel);
     }
     // 照合で元データの行キーが対応づいた欄は、試料などを区別できる照合側のラベル (行キー併記) を優先する
@@ -553,6 +622,7 @@
       gateOpen = false;
       gateLog(phase, trigger, rows, warnings, collation);
       if (phase === "confirmed") {
+        if (collDone) markSourceUsed();
         bypassUntil = Date.now() + 3000;
         resume();
       }
@@ -574,7 +644,7 @@
   function openGate(args) {
     loadCollation(args.rows)
       .then((collation) => showGate({ ...args, collation }))
-      .catch(() => showGate({ ...args, collation: null }));
+      .catch(() => showGate({ ...args, collation: { result: null, state: { status: "none", rowCount: 0 } } }));
   }
 
   // フォーム送信は submit イベントでゲートする

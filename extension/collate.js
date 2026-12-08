@@ -239,6 +239,35 @@
     };
   }
 
-  root.AuditCollate = { normalizeValue, valuesEqual, isTransposition, autoMatch, collate, tokenize, firstDiffIndex, parseSource };
+  // 正解表の有効期限: 取り込みから24時間。古い表で照合して「合っている」と誤認する事故と、
+  // 平文の値が端末に居座り続けることを防ぐ。期限切れは読み取り時に削除する (各画面で実施)。
+  const SOURCE_TTL_MS = 24 * 60 * 60 * 1000;
+
+  // 保存済み正解表 { rows, savedAt, usedAt } の状態を判定する。
+  // -> { status: "none" | "expired" | "ready", rowCount, savedAtMs, expiresAtMs, msLeft, usedAtMs }
+  function sourceState(src, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!src || !Array.isArray(src.rows) || !src.rows.length) {
+      return { status: "none", rowCount: 0, savedAtMs: null, expiresAtMs: null, msLeft: 0, usedAtMs: null };
+    }
+    const savedAtMs = src.savedAt ? Date.parse(src.savedAt) : NaN;
+    const usedAtMs = src.usedAt ? Date.parse(src.usedAt) : null;
+    if (!Number.isFinite(savedAtMs)) {
+      // 取り込み日時が分からない表は、いつのものか保証できないので期限切れ扱い
+      return { status: "expired", rowCount: src.rows.length, savedAtMs: null, expiresAtMs: null, msLeft: 0, usedAtMs };
+    }
+    const expiresAtMs = savedAtMs + SOURCE_TTL_MS;
+    const msLeft = expiresAtMs - now;
+    return {
+      status: msLeft > 0 ? "ready" : "expired",
+      rowCount: src.rows.length,
+      savedAtMs,
+      expiresAtMs,
+      msLeft: Math.max(0, msLeft),
+      usedAtMs: Number.isFinite(usedAtMs) ? usedAtMs : null
+    };
+  }
+
+  root.AuditCollate = { normalizeValue, valuesEqual, isTransposition, autoMatch, collate, tokenize, firstDiffIndex, parseSource, SOURCE_TTL_MS, sourceState };
   if (typeof module !== "undefined") module.exports = root.AuditCollate;
 })(typeof self !== "undefined" ? self : globalThis);

@@ -7,6 +7,10 @@ function applyI18n() {
     const m = chrome.i18n.getMessage(el.getAttribute("data-i18n"));
     if (m) el.textContent = m;
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const m = chrome.i18n.getMessage(el.getAttribute("data-i18n-placeholder"));
+    if (m) el.placeholder = m;
+  });
   try {
     document.documentElement.lang = chrome.i18n.getUILanguage();
   } catch (_) {}
@@ -177,20 +181,86 @@ function saveHosts(next) {
   hosts = next;
   chrome.storage.local.set({ valueHosts: next });
   renderHosts();
+  renderAuditStatus();
 }
 
 function addHost(raw) {
-  const h = String(raw || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/:?#].*$/, "");
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && h !== "localhost") return alert(msg("hostInvalid"));
-  if (!hosts.includes(h)) saveHosts([...hosts, h]);
+  const status = $("host-status");
+  // URLをそのまま貼っても、ホスト名だけを取り出して登録する
+  const h = AuditHosts.normalizeHostInput(raw);
+  if (!h) {
+    status.textContent = msg("hostInvalid");
+    status.classList.add("error");
+    return;
+  }
+  status.classList.remove("error");
+  if (hosts.includes(h)) {
+    status.textContent = msg("hostExists", [h]);
+  } else {
+    saveHosts([...hosts, h]);
+    status.textContent = msg("hostAdded", [h]);
+  }
   $("host-input").value = "";
 }
 
 $("host-add").addEventListener("click", () => addHost($("host-input").value));
+$("host-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") addHost($("host-input").value);
+});
 $("host-current").addEventListener("click", async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab && tab.url) addHost(new URL(tab.url).hostname);
 });
+
+// いま開いているサイトが「監査できる状態」かどうかを表示する。
+// 対象サイト登録・正解表 (24時間以内)・対応づけが揃って初めて ready。
+async function renderAuditStatus() {
+  const box = $("audit-status");
+  let host = "";
+  try {
+    const tabs = await chrome.tabs.query({ currentWindow: true });
+    const ordered = [...tabs].sort((a, b) =>
+      a.active === b.active ? (b.lastAccessed || 0) - (a.lastAccessed || 0) : a.active ? -1 : 1
+    );
+    const tab = ordered.find((t) => t.url && /^https?:/.test(t.url));
+    if (tab) host = new URL(tab.url).hostname;
+  } catch (_) {}
+  if (!host) {
+    box.textContent = "";
+    box.className = "audit-status";
+    return;
+  }
+  const v = await chrome.storage.local.get({ sourceData: {}, mappings: {} });
+  const state = AuditCollate.sourceState((v.sourceData || {})[host]);
+  if (state.status === "expired") {
+    const all = v.sourceData || {};
+    delete all[host];
+    chrome.storage.local.set({ sourceData: all });
+  }
+  const mappingCount = Object.keys((v.mappings || {})[host] || {}).length;
+  const isTarget = hosts.some((d) => host === d || host.endsWith("." + d));
+  const ready = isTarget && state.status === "ready" && mappingCount > 0;
+  box.className = "audit-status " + (ready ? "ready" : "notready");
+  box.textContent = "";
+  const head = document.createElement("strong");
+  head.textContent = (ready ? "✓ " : "⚠ ") + (ready ? msg("auditReady") : msg("auditNotReady")) + " ― " + msg("auditCurrentSite", [host]);
+  box.appendChild(head);
+  const detail = document.createElement("span");
+  if (ready) {
+    const timeStr = new Date(state.savedAtMs).toLocaleString(chrome.i18n.getUILanguage(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const hoursLeft = Math.max(1, Math.round(state.msLeft / 3600000));
+    detail.textContent = msg("auditStatusDetail", [String(state.rowCount), String(mappingCount), timeStr, String(hoursLeft)]);
+  } else if (!isTarget) {
+    detail.textContent = msg("auditReasonNotTarget");
+  } else if (state.status === "expired") {
+    detail.textContent = msg("auditReasonExpired");
+  } else if (state.status !== "ready") {
+    detail.textContent = msg("auditReasonNoSource");
+  } else {
+    detail.textContent = msg("auditReasonNoMapping");
+  }
+  box.appendChild(detail);
+}
 
 async function load() {
   const v = await chrome.storage.local.get({ logs: [], enabled: true, valueHosts: [], gateEnabled: true });
@@ -199,6 +269,9 @@ async function load() {
   $("enabled").checked = v.enabled !== false;
   $("gate-enabled").checked = v.gateEnabled !== false;
   renderHosts();
+  // まだ1件も登録がなければ、設定場所が分かるよう開いた状態で出す
+  if (hosts.length === 0) $("hosts-box").open = true;
+  renderAuditStatus();
   render();
 }
 
@@ -207,12 +280,23 @@ $("gate-enabled").addEventListener("change", (e) => chrome.storage.local.set({ g
 $("filter").addEventListener("change", render);
 $("export-json").addEventListener("click", () => download("input-audit.json", JSON.stringify(logs, null, 2), "application/json"));
 $("export-csv").addEventListener("click", () => download("input-audit.csv", toCsv(logs), "text/csv"));
-$("open-panel").addEventListener("click", async () => {
-  try {
+// パネルを開く。Chrome/Edge は sidePanel API、Firefox は sidebarAction (browser 名前空間)。
+// sidePanel がある環境では従来どおりの呼び出しで、無い環境だけ Firefox 側に分岐する。
+async function openPanel() {
+  if (chrome.sidePanel && chrome.sidePanel.open) {
     const win = await chrome.windows.getCurrent();
     await chrome.sidePanel.open({ windowId: win.id });
+    return;
+  }
+  const fx = typeof browser !== "undefined" ? browser : chrome;
+  if (fx.sidebarAction && fx.sidebarAction.open) await fx.sidebarAction.open();
+}
+
+$("open-panel").addEventListener("click", async () => {
+  try {
+    await openPanel();
   } catch (_) {
-    // サイドパネルが開けない環境では何もしない
+    // パネルが開けない環境では何もしない
   }
 });
 $("clear").addEventListener("click", () => {

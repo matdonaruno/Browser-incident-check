@@ -207,3 +207,24 @@ test("collate: 対応づけのない欄のラベルはフォーム側のまま",
   assert.equal(results[0].status, "noSource");
   assert.equal(results[0].label, "グルコース mg/dL");
 });
+
+test("sourceState: 正解表は取り込みから24時間で期限切れ", () => {
+  const now = Date.parse("2026-12-08T10:00:00+09:00");
+  const fresh = { rows: [{ key: "a", value: "1" }], savedAt: new Date(now - 3600000).toISOString() };
+  const st = Collate.sourceState(fresh, now);
+  assert.equal(st.status, "ready");
+  assert.equal(st.rowCount, 1);
+  assert.ok(st.msLeft > 22 * 3600000 && st.msLeft <= 23 * 3600000);
+
+  const old = { rows: [{ key: "a", value: "1" }], savedAt: new Date(now - 25 * 3600000).toISOString() };
+  assert.equal(Collate.sourceState(old, now).status, "expired");
+
+  // 取り込み日時不明・空・未取り込み
+  assert.equal(Collate.sourceState({ rows: [{ key: "a", value: "1" }] }, now).status, "expired");
+  assert.equal(Collate.sourceState({ rows: [], savedAt: new Date(now).toISOString() }, now).status, "none");
+  assert.equal(Collate.sourceState(undefined, now).status, "none");
+
+  // 使用済みの印が読める
+  const used = { ...fresh, usedAt: new Date(now - 60000).toISOString() };
+  assert.equal(Collate.sourceState(used, now).usedAtMs, now - 60000);
+});

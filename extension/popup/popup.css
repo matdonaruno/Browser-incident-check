@@ -57,3 +57,21 @@ details.snap { margin-top: 4px; }
 details.snap summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 table.snap { width: 100%; border-collapse: collapse; margin-top: 4px; }
 table.snap td { border-top: 1px solid var(--line); padding: 2px 4px; vertical-align: top; }
+.bar { flex-wrap: wrap; }
+.bar button { word-break: keep-all; }
+.hint { color: var(--muted); font-size: 11px; margin: 6px 0; }
+.hint.error { color: var(--warn); font-weight: 600; }
+#host-status:empty { display: none; }
+button.wide { width: 100%; padding: 6px 10px; }
+details.help { margin-top: 6px; }
+details.help summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 11px; }
+.help-body { white-space: pre-line; }
+.audit-status { border-radius: 6px; padding: 8px 10px; margin: 10px 0; font-size: 12px; border: 1px solid var(--line); background: var(--card); }
+.audit-status:empty { display: none; }
+.audit-status.ready { border-color: var(--green); }
+.audit-status.notready { border-color: #d9a514; background: #fff7e0; color: #5c4700; }
+@media (prefers-color-scheme: dark) {
+  .audit-status.notready { background: #38300f; color: #f0d98c; }
+}
+.audit-status strong { display: block; font-size: 13px; margin-bottom: 2px; }
+td button { white-space: nowrap; }
