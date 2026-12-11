@@ -2,18 +2,25 @@ English | [日本語](README.md)
 
 # Input Audit
 
-A local audit extension (Chrome / Edge, Manifest V3) that logs typing, pasting, and form submissions in the browser. The UI follows your browser's language (English / Japanese).
+A local audit extension (Chrome / Edge / Firefox, Manifest V3) that logs typing, pasting, and form submissions in the browser. The UI follows your browser's language (English / Japanese).
 
-## Want to try it?
+## Install
 
-A trial build (v0.4.0) is distributed on GitHub. It is not on the Chrome Web Store yet.
-Follow the **[trial installation guide (INSTALL.md)](INSTALL.md)** — just download the ZIP and load it into your browser (about 3 minutes).
+Available on each store:
+
+- **Chrome**: [Chrome Web Store](https://chromewebstore.google.com/detail/omiidcpfhklbffdjebplneajhobpijfh)
+- **Edge**: [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/bbagmkbpnhnahbcjbfgjpekcokjhknjb)
+- **Firefox**: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/input-audit/)
+
+Try the demo before installing: https://matdonaruno.github.io/Browser-incident-check/en.html
+
+To load from source instead, see the **[installation guide (INSTALL.md)](INSTALL.md)**.
 Feedback and bug reports are welcome via Issues.
 
 ## Recording modes
 
 - **Default (all sites)**: Metadata only. Input values are never saved.
-- **Sites that record values (allowlist)**: Only on hosts you add to "Sites that record values" in the popup, the extension also saves input values, edit history (`92 → 98`), and the full set of inputs at submit/button-click time (snapshots). For table-style forms where field names are unavailable, the text of the same row (`context`) is kept as well.
+- **Sites to check before sending (allowlist)**: Only on hosts you add to "Sites to check before sending" in the popup, the extension also saves input values, edit history (`92 → 98`), and the full set of inputs at submit/button-click time (snapshots). For table-style forms where field names are unavailable, the text of the same row (`context`) is kept as well.
 - Password fields are never recorded, regardless of the allowlist.
 - Intended use: tracing when an input mistake happened during web data entry, e.g. for external quality assessment (EQA) surveys / proficiency testing. For QC samples only (not for entering patient information).
 

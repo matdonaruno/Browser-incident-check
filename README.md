@@ -2,18 +2,25 @@
 
 # 入力監査ログ (Input Audit)
 
-ブラウザでの入力・貼り付け・フォーム送信を記録するローカル監査拡張 (Chrome / Edge, Manifest V3)。
+ブラウザでの入力・貼り付け・フォーム送信を記録するローカル監査拡張 (Chrome / Edge / Firefox, Manifest V3)。
 
-## 試してみたい方へ
+## インストール
 
-現在は試用版 (v0.4.0) を GitHub で配布しています。Chrome ウェブストアにはまだ出していません。
-**[試用インストール手順 (INSTALL.md)](INSTALL.md)** のとおりに、ZIP をダウンロードしてブラウザに読み込むだけで使えます（3分ほど）。
+各ストアで公開しています。
+
+- **Chrome**: [Chrome ウェブストア](https://chromewebstore.google.com/detail/omiidcpfhklbffdjebplneajhobpijfh)
+- **Edge**: [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/bbagmkbpnhnahbcjbfgjpekcokjhknjb)
+- **Firefox**: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/input-audit/)
+
+インストール前に試せるデモもあります: https://matdonaruno.github.io/Browser-incident-check/
+
+ソースから読み込む場合は **[インストール手順 (INSTALL.md)](INSTALL.md)** を参照してください。
 感想や不具合は Issues からお知らせください。
 
 ## 記録モード
 
 - **既定 (全サイト)**: メタデータのみ。入力値は保存しない。
-- **値を記録するサイト (許可リスト)**: ポップアップの「値を記録するサイト」に追加したホストでだけ、入力値・修正履歴 (`92 → 98`)・送信/ボタンクリック時の入力一式 (スナップショット) も保存する。項目名が取れない表形式フォーム向けに、同じ行の文字 (`context`) も残す。
+- **送信前チェックを使うサイト (許可リスト)**: ポップアップの「送信前チェックを使うサイト」に追加したホストでだけ、入力値・修正履歴 (`92 → 98`)・送信/ボタンクリック時の入力一式 (スナップショット) も保存する。項目名が取れない表形式フォーム向けに、同じ行の文字 (`context`) も残す。
 - パスワード欄は許可リストに関係なく常に値を扱わない。
 - 想定用途: 外部精度管理サーベイ等のWeb入力で、入力ミスがどの時点で起きたかを後から追う。対象は精度管理試料のみ (患者情報は入力しない前提)。
 
